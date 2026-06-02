@@ -13,6 +13,7 @@ server.on('connection', (ws) => {
         try { msg = JSON.parse(raw); } catch (e) { return; }
         switch (msg.type) {
             case 'create_room': {
+                if (ws.room && rooms[ws.room]) { ws.send(JSON.stringify({ type: 'error', text: 'Ты уже в комнате' })); return; }
                 const code = genCode();
                 rooms[code] = { queueSize: msg.queueSize || 0, nextIdx: 0, done: 0, clients: [] };
                 ws.room = code;
@@ -23,6 +24,7 @@ server.on('connection', (ws) => {
             case 'join_room': {
                 const room = rooms[msg.code];
                 if (!room) { ws.send(JSON.stringify({ type: 'error', text: 'Комната не найдена' })); return; }
+                if (room.clients.indexOf(ws) !== -1) { ws.send(JSON.stringify({ type: 'error', text: 'Ты уже в комнате' })); return; }
                 ws.room = msg.code;
                 room.clients.push(ws);
                 broadcast(msg.code, { type: 'user_joined', code: msg.code, users: room.clients.length });
