@@ -1,0 +1,70 @@
+name: YaRTC iOS build
+
+on:
+  push:
+    branches: [yartc-ios-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore project archive
+        shell: bash
+        run: |
+          cat source-parts/part-* > YaRTC-ios-port.zip
+          echo '51499c785fd631b7934364afc18a4be14f1a33f1bb9e47bece83da46ec601137  YaRTC-ios-port.zip' | shasum -a 256 -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          import shutil
+          base = Path("source").resolve()
+          base.mkdir(exist_ok=True)
+          with zipfile.ZipFile("YaRTC-ios-port.zip") as archive:
+              for item in archive.infolist():
+                  name = item.filename.replace(chr(92), "/")
+                  target = (base / name).resolve()
+                  if target != base and base not in target.parents:
+                      raise ValueError(f"Unsafe archive path: {name}")
+                  if item.is_dir() or name.endswith("/"):
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with archive.open(item) as src, open(target, "wb") as dst:
+                          shutil.copyfileobj(src, dst)
+          PY
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/go.mod
+          cache-dependency-path: source/go.sum
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build Go framework
+        run: bash source/ios/scripts/build_core_macos.sh
+
+      - name: Build unsigned iOS application
+        shell: bash
+        run: |
+          cd source/ios
+          xcodegen generate
+          xcodebuild -project YaRTC.xcodeproj -scheme YaRTC -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p build/Payload
+          ditto build/Build/Products/Release-iphoneos/YaRTC.app build/Payload/YaRTC.app
+          cd build
+          zip -q -r "$GITHUB_WORKSPACE/YaRTC-unsigned.ipa" Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: YaRTC-ios-unsigned
+          path: YaRTC-unsigned.ipa
+          if-no-files-found: error
