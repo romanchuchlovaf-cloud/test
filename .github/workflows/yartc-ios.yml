@@ -48,8 +48,23 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Restore previously built Go framework
+        uses: actions/cache/restore@v4
+        id: core-cache
+        with:
+          path: source/ios/Yartccore.xcframework
+          key: yartc-ios-framework-macos15-51499c785fd631b7934364afc18a4be14f1a33f1bb9e47bece83da46ec601137
+
       - name: Build Go framework
+        if: steps.core-cache.outputs.cache-hit != 'true'
         run: bash source/ios/scripts/build_core_macos.sh
+
+      - name: Save built Go framework
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: source/ios/Yartccore.xcframework
+          key: yartc-ios-framework-macos15-51499c785fd631b7934364afc18a4be14f1a33f1bb9e47bece83da46ec601137
 
       - name: Apply gomobile Swift interface compatibility
         run: |
@@ -68,6 +83,19 @@ jobs:
                   raise RuntimeError("Expected compatibility issue not found")
               src = src.replace(old, new, 1)
           p.write_text(src)
+
+          for name in ("App/AppModel.swift", "Views/HomeView.swift"):
+              file = Path("source/ios/YaRTC") / name
+              text = file.read_text()
+              file.write_text(text.replace(".reconnecting", ".reasserting"))
+
+          file = Path("source/ios/YaRTC/Services/Pairing.swift")
+          text = file.read_text()
+          marker = "    init?(json: [String: Any]) {"
+          initializer = "    init(url: String, pin: String, code: String, oauthClient: [String: String]?, label: String) {\n        self.url = url\n        self.pin = pin\n        self.code = code\n        self.oauthClient = oauthClient\n        self.label = label\n    }\n\n"
+          if marker not in text:
+              raise RuntimeError("Expected PairDraft initializer location not found")
+          file.write_text(text.replace(marker, initializer + marker, 1))
           PY
 
       - name: Build unsigned iOS application
