@@ -60,6 +60,7 @@ jobs:
           replacements = [
               ("NSObject, YartccorePacketSink {", "NSObject, YartccorePacketSinkProtocol {"),
               ("NSObject, YartccoreEventSink {", "NSObject, YartccoreEventSinkProtocol {"),
+              ("func onEvent(_ line: String) {", "func onEvent(_ line: String?) {\n        guard let line = line else { return }"),
               ("guard let core = try YartccoreNewTunnel(configJSON) else {", "var newTunnelError: NSError?\n                guard let core = YartccoreNewTunnel(configJSON, &newTunnelError) else {\n                    if let error = newTunnelError { throw error }")
           ]
           for old, new in replacements:
