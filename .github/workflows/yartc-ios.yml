@@ -51,6 +51,24 @@ jobs:
       - name: Build Go framework
         run: bash source/ios/scripts/build_core_macos.sh
 
+      - name: Apply gomobile Swift interface compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/ios/YaRTCTunnel/PacketTunnelProvider.swift")
+          src = p.read_text()
+          replacements = [
+              ("NSObject, YartccorePacketSink {", "NSObject, YartccorePacketSinkProtocol {"),
+              ("NSObject, YartccoreEventSink {", "NSObject, YartccoreEventSinkProtocol {"),
+              ("guard let core = try YartccoreNewTunnel(configJSON) else {", "var newTunnelError: NSError?\n                guard let core = YartccoreNewTunnel(configJSON, &newTunnelError) else {\n                    if let error = newTunnelError { throw error }")
+          ]
+          for old, new in replacements:
+              if old not in src:
+                  raise RuntimeError("Expected compatibility issue not found")
+              src = src.replace(old, new, 1)
+          p.write_text(src)
+          PY
+
       - name: Build unsigned iOS application
         shell: bash
         run: |
