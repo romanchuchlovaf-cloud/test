@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           cat source-parts/part-* > YaRTC-ios-port.zip
-          echo '51499c785fd631b7934364afc18a4be14f1a33f1bb9e47bece83da46ec601137  YaRTC-ios-port.zip' | shasum -a 256 -c -
+          echo '9182a931bac96ca3db43d1a61b9aa2eebf13b434fe10c512f96d2b51dbc9afc3  YaRTC-ios-port.zip' | shasum -a 256 -c -
           python3 - <<'PY'
           from pathlib import Path
           import zipfile
